@@ -1,0 +1,60 @@
+{
+  "manual_dataset_rows": 67,
+  "evaluation_rows": 15,
+  "cmudict_external_package_available": true,
+  "cmudict_word_coverage_on_eval": 0.5833,
+  "grouped_metrics": {
+    "straightforward_filipino": {
+      "count": 4,
+      "mean_per": 0.0,
+      "mean_confidence": 0.7243,
+      "cmudict_mean_per": 1.0
+    },
+    "spanish_colonial_filipino": {
+      "count": 3,
+      "mean_per": 0.2381,
+      "mean_confidence": 0.6967,
+      "cmudict_mean_per": 0.9048
+    },
+    "code_switched": {
+      "count": 3,
+      "mean_per": 0.4254,
+      "mean_confidence": 0.6326,
+      "cmudict_mean_per": 0.4254
+    },
+    "stress_ambiguous": {
+      "count": 4,
+      "mean_per": 0.2083,
+      "mean_confidence": 0.34,
+      "cmudict_mean_per": 1.0
+    },
+    "hard_spanish_looking": {
+      "count": 1,
+      "mean_per": 0.5294,
+      "mean_confidence": 0.654,
+      "cmudict_mean_per": 0.5294
+    }
+  },
+  "calibration_bins": [
+    {
+      "bin": "0.00-0.45",
+      "count": 4,
+      "mean_confidence": 0.34,
+      "mean_per": 0.2083
+    },
+    {
+      "bin": "0.45-0.75",
+      "count": 11,
+      "mean_confidence": 0.6854,
+      "mean_per": 0.2291
+    },
+    {
+      "bin": "0.75-1.00",
+      "count": 0,
+      "mean_confidence": 0.0,
+      "mean_per": 0.0
+    }
+  ],
+  "confidence_per_pearson": -0.1705,
+  "note": "A negative confidence/PER correlation is desired: higher confidence should align with lower error."
+}

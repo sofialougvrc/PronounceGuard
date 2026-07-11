@@ -1,0 +1,8 @@
+torch>=2.2
+transformers>=4.40
+datasets>=2.18
+numpy>=1.26
+matplotlib>=3.8
+wandb>=0.16
+pytest>=8.0
+cmudict>=1.0

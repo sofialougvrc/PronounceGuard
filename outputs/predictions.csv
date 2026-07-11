@@ -1,0 +1,16 @@
+name,category,gold,prediction,confidence,confidence_label,disagreement,per,cmudict_baseline,cmudict_per,source_type
+Lakan,straightforward_filipino,L A1 K A0 N,L A1 K A0 N,0.72,MEDIUM,0.3357,0.0,<UNK>,1.0,manual
+Bathala,straightforward_filipino,B A0 T H A1 L A0,B A0 T H A1 L A0,0.7286,MEDIUM,0.3112,0.0,<UNK>,1.0,manual
+Hiyas,straightforward_filipino,H I1 Y A0 S,H I1 Y A0 S,0.72,MEDIUM,0.3357,0.0,<UNK>,1.0,manual
+Marikit,straightforward_filipino,M A0 R I1 K I0 T,M A0 R I1 K I0 T,0.7286,MEDIUM,0.3112,0.0,<UNK>,1.0,manual
+Quirino,spanish_colonial_filipino,K I0 R I1 N O0,K I0 R I1 N O0,0.725,MEDIUM,0.3214,0.0,<UNK>,1.0,manual
+Panganiban,spanish_colonial_filipino,P A0 NG A0 N I1 B A0 N,P A0 NG A0 N I1 B A0 N,0.7333,MEDIUM,0.2976,0.0,<UNK>,1.0,manual
+Enriquez,spanish_colonial_filipino,E0 N R I1 K E0 S,IH0 N R IY1 K W EH0 Z,0.6319,MEDIUM,0.3552,0.7143,IH0 N R IY1 K W EH0 Z,0.7143,manual
+Kevin Carlo Villanueva,code_switched,K EH1 V IH0 N K A1 R L O0 B I0 L Y A0 N U0 W E1 B A0,K EH1 V IH0 N K AA1 R L OW0 V IY0 L AA0 N W EH1 V AH0,0.6269,MEDIUM,0.3696,0.4762,K EH1 V IH0 N K AA1 R L OW0 V IY0 L AA0 N W EH1 V AH0,0.4762,manual_plus_cmudict
+Sarah Mae Bonifacio,code_switched,S EH1 R AH0 M EY1 B O0 N I0 F A1 S Y O0,S EH1 R AH0 M EY1 B AA2 N IH0 F EY1 S IY0 OW0,0.6371,MEDIUM,0.3403,0.3333,S EH1 R AH0 M EY1 B AA2 N IH0 F EY1 S IY0 OW0,0.3333,manual_plus_cmudict
+Brian Jose Ocampo,code_switched,B R AY1 AH0 N H O0 S E1 O0 K A1 M P O0,B R AY1 AH0 N HH OW2 Z EY1 OW0 K AE1 M P OW0,0.6338,MEDIUM,0.35,0.4667,B R AY1 AH0 N HH OW2 Z EY1 OW0 K AE1 M P OW0,0.4667,manual_plus_cmudict
+Laya,stress_ambiguous,L A1 Y A0,L A1 Y A0,0.34,LOW,0.3556,0.0,<UNK>,1.0,manual
+Laya,stress_ambiguous,L A0 Y A1,L A1 Y A0,0.34,LOW,0.3556,0.5,<UNK>,1.0,manual_alternative
+Malaya,stress_ambiguous,M A0 L A1 Y A0,M A0 L A1 Y A0,0.34,LOW,0.3037,0.0,<UNK>,1.0,manual
+Malaya,stress_ambiguous,M A0 L A0 Y A1,M A0 L A1 Y A0,0.34,LOW,0.3037,0.3333,<UNK>,1.0,manual_alternative
+Bonifacio de la Cruz,hard_spanish_looking,B O0 N I0 F A1 S Y O0 D E0 L A0 K R U1 S,B AA2 N IH0 F EY1 S IY0 OW0 D IY1 L AA1 K R UW1 Z,0.654,MEDIUM,0.292,0.5294,B AA2 N IH0 F EY1 S IY0 OW0 D IY1 L AA1 K R UW1 Z,0.5294,manual

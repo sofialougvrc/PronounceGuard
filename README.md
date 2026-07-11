@@ -1,77 +1,127 @@
 # PronounceGuard
 
-PronounceGuard is a small, confidence-calibrated grapheme-to-phoneme prototype
-for Filipino names and Filipino-English code-switched full names.
+A confidence-calibrated grapheme-to-phoneme (G2P) prototype for Filipino and
+Filipino-English code-switched names.
 
-The point is not to pretend a tiny dataset solves Filipino name pronunciation.
-The point is to make wrongness visible: when the spelling is stress-ambiguous or
-outside coverage, the system should lower confidence instead of guessing with a
-straight face.
+## The Problem
 
-## What Is Included
+Most public G2P systems are trained overwhelmingly on English and Western
+European name data. They can fail, often silently, on Filipino names for a few
+specific reasons:
 
-- A manually curated Filipino-name dictionary:
-  `data/raw/manual_filipino_names.csv`
-- Parsed Tagalog G2P support data from Angel Aquino's `g2p-asr` repo:
-  `data/processed/aquino_tgl_g2p.csv`
-- A small Transformer training path in `scripts/train.py`
-- A rule/dictionary fallback predictor for demos and tests
-- Perturbation-based ensemble confidence in `src/pronounceguard/confidence.py`
-- Grouped PER evaluation in `scripts/evaluate.py`
-- Pytest coverage for PER, confidence, and the required hard case
+- **Spanish-colonial-era names** such as `Bonifacio` and `del Rosario` look
+  Spanish but are commonly pronounced with Filipino phonology in Philippine
+  contexts.
+- **Code-switched names** can combine English given names with Filipino or
+  Spanish-origin surnames, forcing a system to apply different pronunciation
+  patterns inside one full name.
+- **Tagalog is stress-sensitive**: stress placement can change meaning, as in
+  `buhay` versus `buháy`.
+
+A system that confidently guesses wrong on these cases is worse than one that
+flags its own uncertainty. PronounceGuard's core idea is that pronunciation
+prediction should come with a confidence signal, not just a single raw softmax
+score from one model.
+
+## What It Does
+
+- Provides a small Transformer G2P training pipeline for character-to-phone
+  modeling from scratch.
+- Uses a rule/dictionary hybrid predictor for the current evaluated prototype.
+- Wraps predictions in a perturbation/disagreement-based confidence layer that
+  checks whether multiple plausible pronunciation strategies agree.
+- Evaluates phoneme error rate (PER) separately across straightforward
+  Filipino, Spanish-colonial, code-switched, stress-ambiguous, and hard
+  Spanish-looking cases.
+- Benchmarks against CMUdict as an English-side baseline to show where
+  English-only pronunciation resources fail on Tagalog-origin names.
 
 ## Data
 
-PronounceGuard uses two data sources.
+PronounceGuard uses two data sources:
 
-First, it uses the public `AngelAquino/g2p-asr` repository as real
-Philippine-language G2P support data. I parsed the Tagalog (`TGL`) LOG/CSV
-pairs and exported 3,821 Tagalog word/transcription records to
-`data/processed/aquino_tgl_g2p.csv`. The repo does not contain a license file,
-so this project keeps the clone under `work/external/g2p-asr` and cites it
-rather than republishing it as a packaged corpus.
+- **3,821 parsed Tagalog records** from the
+  [`AngelAquino/g2p-asr`](https://github.com/AngelAquino/g2p-asr) repository.
+  These are real Philippine-language G2P records parsed from the Tagalog
+  LOG/CSV files. See `data/DATASET.md` for provenance and citation details.
+- **67 manually curated Filipino-name rows** covering Filipino names,
+  Spanish-colonial-era Filipino names, Filipino-English code-switched full
+  names, and deliberately ambiguous stress cases.
 
-Second, it includes 67 manually curated Filipino-name rows. These are not
-claimed to be a public corpus. They are hand-built prototype examples covering:
+CMUdict is used as the English-side comparison baseline. When the `cmudict`
+Python package is installed, the evaluator uses it directly; otherwise it falls
+back to the small `data/raw/cmudict_mini_reference.csv` subset included here.
 
-- straightforward Filipino/Tagalog names
-- Spanish-colonial-era Filipino names
-- Filipino-English code-switched full names
-- stress-ambiguous hard cases
+## Model and Confidence
 
-CMUdict is used as the English-side baseline/reference. If the `cmudict` Python
-package is installed, the evaluator uses it; otherwise it falls back to the tiny
-`data/raw/cmudict_mini_reference.csv` subset.
+The neural path trains a small Transformer from scratch with PyTorch. A
+one-epoch smoke-test checkpoint was trained in this workspace to validate the
+pipeline end to end, but the reported PER numbers below come from the current
+rule/dictionary hybrid predictor plus the confidence layer, not from a
+fully-trained neural checkpoint.
 
-See `data/DATASET.md` for the fuller dataset card.
+The confidence layer does **not** use raw softmax probability alone. Instead,
+it samples predictions from several perturbations:
 
-## Model
+- dictionary-first hybrid prediction
+- Filipino penultimate-stress prediction
+- Filipino final-stress prediction
+- English/CMUdict prediction
+- casing and accent-stripping variants
+- explicit alternate stress entries for known ambiguous spellings
 
-The neural model path trains a small character-to-phone Transformer from
-scratch with PyTorch. I chose training from scratch rather than fine-tuning a
-downloaded G2P checkpoint because this environment did not start with a suitable
-Filipino/Tagalog G2P base model, and the scope guardrail favors a transparent
-small model over a large opaque one.
+The final confidence score is based on prediction consensus and average
+pairwise phoneme disagreement. This is a prototype calibration layer, not a
+production-grade uncertainty model.
 
-The training script uses Hugging Face Datasets to materialize training records
-and Weights & Biases for run tracking:
+## Results
 
-```bash
-python scripts/train.py --epochs 25 --aquino-limit 1200 --wandb-mode offline
-```
+Evaluation uses a held-out set of 15 names across 5 categories. Because the
+sample is small, these results should be read as directional rather than
+statistically definitive.
 
-In this sandbox I ran a one-epoch smoke test with 120 Aquino records. It wrote a
-checkpoint to `outputs/checkpoints/smoke`. W&B initialization hit a local macOS
-sandbox/service crash, so the script now catches W&B startup failure and keeps
-training. On a normal machine, set `WANDB_MODE=online` or keep `offline`.
+| Category | Count | Mean PER | Mean Confidence | CMUdict Mean PER |
+| --- | ---: | ---: | ---: | ---: |
+| Straightforward Filipino | 4 | 0.0000 | 0.7243 | 1.0000 |
+| Spanish-colonial Filipino | 3 | 0.2381 | 0.6967 | 0.9048 |
+| Code-switched Filipino-English | 3 | 0.4254 | 0.6326 | 0.4254 |
+| Stress-ambiguous | 4 | 0.2083 | **0.3400** | 1.0000 |
+| Hard Spanish-looking full name | 1 | 0.5294 | 0.6540 | 0.5294 |
 
-## Prediction
+What is genuinely working:
 
-```bash
-python scripts/predict.py "Laya"
-```
+- The system strongly outperforms CMUdict on straightforward Filipino and
+  stress-ambiguous rows.
+- The confidence score is lowest on the category designed to be hardest:
+  stress-ambiguous Tagalog names.
+- The required hard case, `Laya`, is correctly marked **LOW** confidence rather
+  than treated as a safe prediction.
 
-Example output:
+What is not yet strong:
+
+- Code-switched and hard Spanish-looking full-name results are weak.
+- CMUdict ties the current prototype on code-switched and hard Spanish-looking
+  categories because many English tokens are covered by CMUdict while the
+  Filipino-name side is still tiny.
+- The confidence/PER Pearson correlation is `-0.1705`: the direction is
+  desirable, but the magnitude is weak.
+- The evaluation set has only 15 rows, so this is an early calibration signal,
+  not proof of robust calibration.
+
+Full outputs:
+
+- `outputs/evaluation_report.json`
+- `outputs/predictions.csv`
+- `outputs/worked_examples.md`
+- `outputs/calibration_curve.svg`
+
+## Required Hard Case
+
+`Laya` is included as a stress-dependent Tagalog name with multiple plausible
+stress patterns. PronounceGuard predicts one pronunciation but assigns **LOW**
+confidence because the perturbation ensemble finds credible disagreement.
+
+Example:
 
 ```json
 {
@@ -82,53 +132,65 @@ Example output:
 }
 ```
 
-## Confidence
+## Setup
 
-PronounceGuard does not use raw softmax probability as confidence. The current
-confidence layer samples predictions from perturbations:
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
 
-- dictionary-first hybrid mode
-- Filipino penultimate-stress mode
-- Filipino final-stress mode
-- English/CMUdict mode
-- casing and accent-stripping variants
-- explicit alternate stress entries for known ambiguous spellings
+## Usage
 
-Confidence is a bounded score from prediction consensus and average pairwise
-phoneme disagreement. This is a prototype calibration layer, not a production
-uncertainty model.
+Run a prediction:
 
-## Evaluation Results
+```bash
+PYTHONPATH=src python scripts/predict.py "Laya"
+```
 
-Current held-out evaluation uses 15 rows from the manual name set. Test rows are
-not exposed to the predictor dictionary; only the deliberately ambiguous stress
-alternatives are exposed for the hard-case confidence check.
+Rebuild the parsed Aquino Tagalog data:
 
-From `outputs/evaluation_report.json`:
+```bash
+PYTHONPATH=src python scripts/build_aquino_dataset.py
+```
 
-| Group | Count | PronounceGuard PER | Mean confidence | CMUdict baseline PER |
-| --- | ---: | ---: | ---: | ---: |
-| Straightforward Filipino | 4 | 0.0000 | 0.7243 | 1.0000 |
-| Spanish-colonial Filipino | 3 | 0.2381 | 0.6967 | 0.9048 |
-| Code-switched Filipino-English | 3 | 0.4254 | 0.6326 | 0.4254 |
-| Stress-ambiguous | 4 | 0.2083 | 0.3400 | 1.0000 |
-| Hard Spanish-looking full name | 1 | 0.5294 | 0.6540 | 0.5294 |
+Run evaluation:
 
-Calibration bins:
+```bash
+PYTHONPATH=src python scripts/evaluate.py
+```
 
-| Confidence bin | Count | Mean confidence | Mean PER |
-| --- | ---: | ---: | ---: |
-| 0.00-0.45 | 4 | 0.3400 | 0.2083 |
-| 0.45-0.75 | 11 | 0.6854 | 0.2291 |
-| 0.75-1.00 | 0 | 0.0000 | 0.0000 |
+Train the small Transformer path:
 
-Confidence/PER Pearson correlation is `-0.1705`. Negative is the desired
-direction, but it is weak. The honest reading is: the system successfully lowers
-confidence for the constructed stress ambiguity, but calibration is not yet
-strong on this tiny held-out set.
+```bash
+PYTHONPATH=src WANDB_MODE=offline python scripts/train.py --epochs 25 --aquino-limit 1200
+```
 
-The required worked examples are in `outputs/worked_examples.md`; the
-calibration curve is in `outputs/calibration_curve.svg`.
+## Known Limitations
+
+- The manually curated name dataset has only 67 rows.
+- The neural model has only been smoke-tested in this workspace; the published
+  results should not be described as coming from a fully-trained Transformer.
+- Stress is often not recoverable from plain Tagalog spelling. `Laya` and
+  `Malaya` intentionally demonstrate this unresolved ambiguity.
+- Code-switched full names need better word-level segmentation and a larger
+  Filipino-name lexicon.
+- The hard Spanish-looking full-name case is still too confident relative to
+  its error. This is a known failure mode.
+- Regional pronunciation variation is simplified. Some entries mention
+  alternatives such as `V/B`, but the system does not fully model dialectal
+  variation.
+- Weights & Biases' local service crashed in the sandboxed macOS environment
+  used during development. The training script catches W&B initialization
+  failure and continues training, but tracking may need a normal local
+  environment or `WANDB_MODE=offline`.
+- The Aquino repository does not include a license file, so this project cites
+  it and keeps the external clone out of version control.
+
+## Tech Stack
+
+Python, PyTorch, Hugging Face Transformers + Datasets, NumPy, Matplotlib,
+Weights & Biases, pytest, and CMUdict.
 
 ## Tests
 
@@ -136,32 +198,20 @@ calibration curve is in `outputs/calibration_curve.svg`.
 PYTHONPATH=src pytest -q
 ```
 
-Verified in this workspace:
+Current result:
 
 ```text
 6 passed
 ```
 
-## Limitations
-
-- The Filipino-name dictionary is tiny and manually transcribed.
-- Stress is often not recoverable from plain Tagalog spelling; `Laya` and
-  `Malaya` intentionally show this.
-- The held-out code-switched results are weak. English-side CMUdict helps with
-  English given names, but Filipino surnames inside full names still need a
-  better word-level name lexicon or a trained checkpoint.
-- The Spanish-looking hard full name is still overconfident relative to its
-  error. This is a known failure mode.
-- Regional pronunciation variation is simplified. Some entries note alternatives
-  like `V/B`, but the model does not fully represent dialectal variation.
-- No large production checkpoint is included; only a smoke-test checkpoint was
-  trained here.
+The tests cover PER computation, confidence scoring, and the required
+stress-ambiguity regression case.
 
 ## Sources
 
 - Angel Aquino, Joshua L. Tsang, Crisron Rudolf Lucas, and Franz de Leon,
   "G2P and ASR techniques for low-resource phonetic transcription of Tagalog,
-  Cebuano, and Hiligaynon," ISMAC 2019. DOI:
+  Cebuano, and Hiligaynon," ISMAC 2019.
   https://doi.org/10.1109/ISMAC.2019.8836168
 - Source repository: https://github.com/AngelAquino/g2p-asr
 - CMU Pronouncing Dictionary: http://www.speech.cs.cmu.edu/cgi-bin/cmudict
